@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>E-Book + Qwen Chatbot</title>
+<style>
+body { font-family: Arial; margin: 20px; }
+.page { display:none; }
+.card { border:1px solid #ccc; padding:12px; border-radius:6px; }
+button { margin:5px; }
+#book { height:280px; overflow-y:auto; }
+#chat { height:200px; overflow-y:auto; }
+</style>
+</head>
+<body>
+
+<!-- SIGN-IN PAGE -->
+<div id="signinPage" class="page card">
+  <h2>Sign In</h2>
+  <input id="username" placeholder="Username" type="text"><br>
+  <input id="password" placeholder="Password" type="password"><br>
+  <button onclick="signIn()">Sign In</button>
+</div>
+
+<!-- APP PAGE -->
+<div id="appPage" class="page card">
+  <h2>Welcome, <span id="user"></span> <button onclick="goToSignOut()">Sign Out</button></h2>
+
+  <h3>📖 E-Book Reader</h3>
+  <div id="book" class="card"></div>
+  <button onclick="prevPage()">Previous</button>
+  <button onclick="nextPage()">Next</button>
+  <select id="lang">
+    <option value="ur" selected>Urdu (اردو)</option>
+    <option value="en">English</option>
+  </select>
+  <button onclick="translateBook()">Translate Page</button>
+
+  <h3>🤖 Chatbot</h3>
+  <div id="chat" class="card"></div>
+  <input id="message" placeholder="Ask about the chapter..." type="text">
+  <button onclick="sendMessage()">Send</button>
+  <button onclick="translateChat()">Translate Reply</button>
+</div>
+
+<!-- SIGN-OUT PAGE -->
+<div id="signoutPage" class="page card">
+  <h2>You have signed out.</h2>
+  <button onclick="backToLogin()">Sign In Again</button>
+</div>
+
+<script>
+let currentUser=null;
+let currentPage=Number(localStorage.getItem("page"))||0;
+let currentLang=localStorage.getItem("lang")||"ur";
+let chatHistory=[];
+
+const bookPages=[
+"Chapter 1: A new journey begins in a peaceful town...",
+"Chapter 2: The hero discovers a hidden path in the forest...",
+"Chapter 3: A mysterious guide appears and shares wisdom...",
+"Chapter 4: Challenges test courage and patience...",
+"Chapter 5: Friendship and trust change everything...",
+"Chapter 6: The truth behind the journey is revealed...",
+"Chapter 7: A new beginning filled with hope and strength..."
+];
+
+function show(pageId){
+  document.querySelectorAll(".page").forEach(p=>p.style.display="none");
+  document.getElementById(pageId).style.display="block";
+}
+
+function signIn(){
+  const u=username.value.trim(), p=password.value.trim();
+  if(!u||!p) return alert("Enter username & password");
+  currentUser=u;
+  localStorage.setItem("user",u);
+  user.textContent=u;
+  loadBook();
+  show("appPage");
+}
+
+function goToSignOut(){ localStorage.removeItem("user"); show("signoutPage"); }
+function backToLogin(){ show("signinPage"); }
+
+function loadBook(){ book.textContent=bookPages[currentPage]; localStorage.setItem("page",currentPage);}
+function nextPage(){ if(currentPage<bookPages.length-1){currentPage++; loadBook();}}
+function prevPage(){ if(currentPage>0){currentPage--; loadBook();}}
+
+async function translateText(text,target){
+    try{
+        const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|${target}`);
+        const data = await res.json();
+        return data.responseData.translatedText;
+    }catch{return "Translation failed.";}
+}
+
+async function translateBook(){
+    currentLang=lang.value;
+    localStorage.setItem("lang",currentLang);
+    book.textContent="Translating...";
+    book.textContent=await translateText(bookPages[currentPage],currentLang);
+}
+
+async function sendMessage(){
+    const msg=message.value.trim(); if(!msg) return;
+    chatHistory.push({you:msg,bot:"..."});
+    renderChat(); message.value="";
+    try{
+        const res=await fetch("https://YOUR_BACKEND_URL/chat",{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({message:msg})
+        });
+        const data=await res.json();
+        chatHistory[chatHistory.length-1].bot=data.reply;
+        renderChat();
+    }catch(err){
+        chatHistory[chatHistory.length-1].bot="AI Error: "+err.message;
+        renderChat();
+    }
+}
+
+async function translateChat(){
+    const last=chatHistory.at(-1);
+    if(!last) return;
+    const t=await translateText(last.bot,currentLang);
+    chat.innerHTML+=`<p><em>Translated:</em> ${t}</p>`;
+}
+
+function renderChat(){
+    chat.innerHTML=chatHistory.map(m=>`<p><b>You:</b> ${m.you}</p><p><b>Bot:</b> ${m.bot}</p>`).join("");
+}
+
+window.onload=()=>{
+    const u=localStorage.getItem("user");
+    if(u){currentUser=u; user.textContent=u; loadBook(); show("appPage");}
+    else{show("signinPage");}
+};
+</script>
+</body>
+</html>

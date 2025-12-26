@@ -1,0 +1,11 @@
+# E-Book Chatbot with Qwen AI
+
+This project is a 7-chapter e-book reader with an AI-powered chatbot using Qwen model and Urdu translation.
+
+## Features
+- 7 chapters
+- Sign-In / Sign-Out
+- AI chatbot (Qwen)
+- Auto-translation to Urdu
+- GitHub Pages frontend + Render backend
+-
